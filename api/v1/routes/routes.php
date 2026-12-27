@@ -11,9 +11,14 @@ require_once __DIR__ . '/../controllers/LeagueController.php';
 require_once __DIR__ . '/../controllers/AwardController.php';
 require_once __DIR__ . '/../controllers/TeamLeagueController.php';
 
-header("Access-Control-Allow-Origin: *");
-header("Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS");
-header("Access-Control-Allow-Headers: Content-Type, Authorization, X-Requested-With");
+// CORS (BUG-010): centralizado exclusivamente no .htaccess — antes era enviado
+// aqui E no Apache, duplicando headers com valores divergentes.
+// O .htaccess permanece como único ponto de configuração de CORS.
+
+// REMOVIDO
+//header("Access-Control-Allow-Origin: *");
+//header("Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS");
+//header("Access-Control-Allow-Headers: Content-Type, Authorization, X-Requested-With");
 
 // Suporte para requisições OPTIONS
 if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
@@ -24,26 +29,54 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
 function handleRequest($db) {
     $requestUri = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
     $requestMethod = $_SERVER['REQUEST_METHOD'];
+
+     // BUG-010: normaliza barra final (/users/ deve casar com /users)
+    if ($requestUri !== '/') {
+        $requestUri = rtrim($requestUri, '/');
+    }
         
+     // Corpo da requisição (BUG-008): JSON validado e form-urlencoded suportados.
+    // JSON malformado responde 400 em vez de chegar ao handler como null (que
+    // gerava 500). Os ramos antigos de XML/texto foram removidos: chamavam a
+    // função inexistente xml_decode() e causavam erro fatal.
     $input = [];
-    $contentType = $_SERVER['CONTENT_TYPE'] ?? '';
-    if ($requestMethod === 'POST' || $requestMethod === 'GET') {
-        $input = $_POST + $_GET;
+    if ($requestMethod === 'GET' || $requestMethod === 'POST') {
+        $input = $_POST + $_GET; // mantém compatibilidade com formulários
     }
 
-    if (strpos($contentType, 'application/json') !== false) {
-        $inputJSON = file_get_contents('php://input');
-        $input = json_decode($inputJSON, true);
-    }
+    $contentType = $_SERVER['CONTENT_TYPE'] ?? $_SERVER['HTTP_CONTENT_TYPE'] ?? '';
+    $requiresBody = in_array($requestMethod, ['POST', 'PUT'], true);
 
-    if (strpos($contentType, 'application/xml') !== false) {
-        $inputJSON = file_get_contents('php://input');
-        $input = xml_decode($inputJSON, true);
-    }
-
-    if (strpos($contentType, 'text/html') !== false) {
-        $inputJSON = file_get_contents('php://input');
-        $input = htmlspecialchars($inputJSON, ENT_QUOTES, 'UTF-8');
+    
+    if (stripos($contentType, 'application/json') !== false) {
+        $rawBody = file_get_contents('php://input');
+        if ($rawBody === false) {
+            $rawBody = '';
+        }
+        if (trim($rawBody) === '') {
+            if ($requiresBody) {
+                http_response_code(400);
+                echo json_encode(['error' => 'Corpo da requisição obrigatório para ' . $requestMethod . ' com Content-Type application/json'], JSON_UNESCAPED_UNICODE);
+                exit;
+            }
+            $decoded = [];
+        } else {
+            $decoded = json_decode($rawBody, true);
+            if (json_last_error() !== JSON_ERROR_NONE) {
+                http_response_code(400);
+                echo json_encode(['error' => 'JSON inválido no corpo da requisição: ' . json_last_error_msg()], JSON_UNESCAPED_UNICODE);
+                exit;
+            }
+            if (!is_array($decoded)) {
+                http_response_code(400);
+                echo json_encode(['error' => 'O corpo JSON deve ser um objeto ou uma lista'], JSON_UNESCAPED_UNICODE);
+                exit;
+            }
+        }
+        $input = $decoded;
+    } elseif ($requestMethod === 'PUT' && stripos($contentType, 'application/x-www-form-urlencoded') !== false) {
+        // PHP não popula $_POST em PUT — precisa decodificar manualmente
+        parse_str(file_get_contents('php://input'), $input);
     }
 
     $authController = new AuthController($db);
@@ -94,6 +127,21 @@ function handleRequest($db) {
             },
         ],
         'GET' => [
+            // BUG-010: a rota base agora documenta os endpoints disponíveis
+            '/projeto-qa/api/v1' => function () {
+                http_response_code(200);
+                echo json_encode(['data' => [
+                    'nome' => 'projeto-qa API v1',
+                    'endpoints' => [
+                        'GET /users', 'GET /users/{id}', 'POST /users', 'PUT /users/{id}', 'DELETE /users/{id}',
+                        'GET /products', 'GET /products/{id}', 'POST /products', 'PUT /products/{id}', 'DELETE /products/{id}',
+                        'GET /accounts', 'GET /accounts/{id}', 'POST /accounts', 'PUT /accounts/{id}', 'DELETE /accounts/{id}',
+                        'POST /login',
+                    ],
+                    'documentacao' => '../../api/docs/index.html',
+                ]]);
+                exit;
+            },
             '/projeto-qa/api/v1/users' => function() use ($userController, $input) {
                 return $userController->getUsers();
             },
@@ -215,15 +263,34 @@ function handleRequest($db) {
         ]
     ];
 
-    foreach ($routes[$requestMethod] as $route => $handler) {
-        $routePattern = preg_replace('/:\w+/', '([^/]+)', $route);
-        if (preg_match("#^$routePattern$#", $requestUri, $matches)) {
-            array_shift($matches);
-            $response = call_user_func_array($handler, $matches);
-            header('Content-Type: application/json');
-            echo json_encode($response);
-            exit;
+    // BUG-009: antes, um método não registrado (ex.: PATCH) fazia
+    // foreach ($routes[$requestMethod]) sobre null, emitindo PHP Warning com o
+    // caminho absoluto do servidor. Agora: 405 com header Allow quando a rota
+    // existe para outros métodos; 404 quando o caminho não existe.
+    $metodosCompativeis = [];
+    foreach (array_keys($routes) as $metodo) {
+        foreach ($routes[$metodo] as $route => $handler) {
+            $routePattern = preg_replace('/:\w+/', '([^/]+)', $route);
+            if (!preg_match("#^$routePattern$#", $requestUri)) {
+                continue;
+            }
+            if ($metodo === $requestMethod) {
+                $matches = [];
+                preg_match("#^$routePattern$#", $requestUri, $matches);
+                array_shift($matches);
+                // Os handlers fazem echo/exit por conta própria (ResponseHelper)
+                call_user_func_array($handler, $matches);
+                exit;
+            }
+            $metodosCompativeis[] = $metodo;
         }
+    }
+
+    if (!empty($metodosCompativeis)) {
+        header('Allow: ' . implode(', ', array_unique($metodosCompativeis)));
+        http_response_code(405);
+        echo json_encode(['error' => 'Método ' . $requestMethod . ' não permitido para esta rota'], JSON_UNESCAPED_UNICODE);
+        exit;
     }
 
     http_response_code(404);

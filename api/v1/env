@@ -1,0 +1,27 @@
+# BASE_URL_PROD=http://fabiojcb.atwebpages.com/api/v1
+# BASE_URL_DESENV=http://fabiojcb.atwebpages.com/desenv/api/v1
+
+BASE_URL_PROD=http://fabiojcb.atwebpages.com/projeto-qa/api/v1
+BASE_URL_DESENV=http://fabiojcb.atwebpages.com/projeto-qa/desenv/api/v1
+
+APP_ENV=localhost
+# Local
+DB_HOST=localhost
+DB_USER=root
+DB_PASSWORD=
+DB_NAME=3534042_dbempresax
+DB_PORT=3306
+
+# desenvolvimento
+DB_HOST_DEV=fdb27.runhosting.com
+DB_USER_DEV=3534042_dbempresax
+DB_PASSWORD_DEV=2010fabiojcb
+DB_NAME_DEV=3534042_dbempresax
+DB_PORT_DE4V=3306
+
+# Produção
+DB_HOST_PROD=fdb27.runhosting.com
+DB_USER_PROD=3534042_dbempresax
+DB_PASSWORD_PROD=2010fabiojcb
+DB_NAME_PROD=3534042_dbempresax
+DB_PORT_PROD=3306

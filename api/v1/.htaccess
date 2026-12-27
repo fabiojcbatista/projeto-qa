@@ -15,9 +15,10 @@ RewriteRule ^(.*)$ index.php?url=$1 [QSA,L]
 </FilesMatch>
 # ...existing code...
 
-# Habilitar CORS (se necessário)
+# CORS — único ponto de configuração (BUG-010: antes os headers eram enviados
+# também pelo routes.php, duplicando com valores divergentes)
 <IfModule mod_headers.c>
     Header set Access-Control-Allow-Origin "*"
     Header set Access-Control-Allow-Methods "GET, POST, PUT, DELETE, OPTIONS"
-    Header set Access-Control-Allow-Headers "Content-Type, Authorization"
+    Header set Access-Control-Allow-Headers "Content-Type, Authorization, X-Requested-With"
 </IfModule>

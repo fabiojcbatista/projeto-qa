@@ -1,5 +1,5 @@
 <?php
-require_once 'config.php'; 
+require_once __DIR__ . '/../config.php';
 
 $appEnv = getenv('APP_ENV') ?: 'development';
 
@@ -31,12 +31,25 @@ class Database {
     public function connect() {
         $this->sql = null;
 
-        try {
-            $this->sql = mysqli_connect(DB_SERVER, DB_USERNAME, DB_PASSWORD, DB_NAME);
-        } catch (Exception $e) {
-            echo json_encode(['error' => 'Connection error: ' . $e->getMessage()]);
-            die();
+        // Evita que erros do mysqli virem warnings/exceções no output (o
+        // relatório BUG-009 mostrou display_errors expondo caminho do servidor)
+        mysqli_report(MYSQLI_REPORT_OFF);
+        $this->sql = @mysqli_connect(DB_SERVER, DB_USERNAME, DB_PASSWORD, DB_NAME);
+
+        if ($this->sql === false) {
+            // Falha de conexão: 500 com log do erro real, sem vazar detalhes
+            error_log('[projeto-qa] Falha de conexão com o banco: ' . mysqli_connect_error());
+            http_response_code(500);
+            echo json_encode(['error' => 'Falha de conexão com o banco de dados']);
+            exit;
         }
+
+        // BUG-001 (causa latente): sem charset declarado, o MySQL devolve os
+        // bytes da tabela latin1 e o json_encode falha silenciosamente
+        // (retorna false -> corpo vazio com HTTP 200). Com o charset utf8 o
+        // próprio MySQL converte latin1 -> UTF-8 ao devolver as linhas.
+        mysqli_set_charset($this->sql, 'utf8');
+
         return $this->sql;
     }
 }

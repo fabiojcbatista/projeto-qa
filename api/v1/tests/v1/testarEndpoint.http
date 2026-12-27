@@ -1,7 +1,7 @@
 @config_api.env
 
-#@BASE_URL = http://localhost/projeto-qa/api/v1
-@BASE_URL = http://fabiojcb.atwebpages.com/projeto-qa/api/v1
+@BASE_URL = http://localhost/projeto-qa/api/v1
+//@BASE_URL = http://fabiojcb.atwebpages.com/projeto-qa/api/v1
 
 ### USER #############################################
 
@@ -31,7 +31,7 @@ PUT {{BASE_URL}}/users/1
 Content-Type: application/json
 
 {
-   "NIVELUSUARIO": "2"
+   "NIVELUSUARIO": "1"
 }
 
 ### Delete the user

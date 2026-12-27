@@ -6,9 +6,8 @@ require_once __DIR__ . '/../config/database.php';
 class DatabaseHandler {
     private $db;
 
-    public function __construct() {
-       $database = new Database();
-       $this->db = $database->connect();
+    public function __construct($db) {
+       $this->db = $db;
     }
 
     public function create($table, $data) {
@@ -28,6 +27,13 @@ class DatabaseHandler {
 
     protected function quoteValue($value) {
         return "'" . mysqli_real_escape_string($this->db, $value) . "'";
+    }
+
+    /**
+     * ID gerado pela coluna AUTO_INCREMENT do último INSERT nesta conexão.
+     */
+    public function lastInsertId() {
+        return mysqli_insert_id($this->db);
     }
 
     public function read($table, $conditions = [], $columns = '*') {
@@ -96,7 +102,9 @@ class DatabaseHandler {
             return ['error' => 'Delete fail: ' . mysqli_error($dataBase)];
         }
 
-        return ['success' => 'Record deleted successfully'];
+        // BUG-004: expõe quantas linhas foram removidas, para o controller
+        // distinguir exclusão real (204) de ID inexistente (404)
+        return ['success' => 'Record deleted successfully', 'affected' => mysqli_affected_rows($dataBase)];
     }
 }
 ?>
