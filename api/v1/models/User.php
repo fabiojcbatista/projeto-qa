@@ -113,7 +113,8 @@ class User extends BaseModel {
         }
 
         // Retorna o registro persistido, com o ID gerado pelo banco
-        $novo = $this->getUserById($this->lastInsertId());
+       // $novo = $this->getUserById($this->lastInsertId());
+        $novo = $this->conn->insert_id;
         if (isset($novo['error'])) {
             return $novo;
         }
