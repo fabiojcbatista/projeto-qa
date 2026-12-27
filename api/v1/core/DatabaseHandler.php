@@ -63,6 +63,10 @@ class DatabaseHandler {
         return $data;
     }
 
+    public function getLastInsertId(): int {
+     return (int) $this->db->insert_id;   // ajuste "db" para o nome real usado nos outros métodos
+    }
+
     public function update($table, $data, $conditions) {
         $dataBase = $this->db;
         $set = implode(", ", array_map(function($k) use ($data) {

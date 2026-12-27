@@ -13,9 +13,8 @@ POST {{BASE_URL}}/users
 Content-Type: application/json
 
 {
- // "IDUSUARIO":"1",
   "NOMEUSUARIO": "User Test",
-  "LOGINUSUARIO": "userteste@qa.com",
+  "LOGINUSUARIO": "userteste51@qa.com",
   "SENHAUSUARIO": "usertest",
   "NIVELUSUARIO": "1"
 }
@@ -24,7 +23,7 @@ Content-Type: application/json
 GET {{BASE_URL}}/users
 
 ### Get the created user
-GET {{BASE_URL}}/users/3
+GET {{BASE_URL}}/users/25
 
 ### Update the user
 PUT {{BASE_URL}}/users/3

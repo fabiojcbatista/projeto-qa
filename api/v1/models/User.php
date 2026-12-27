@@ -107,18 +107,17 @@ class User extends BaseModel {
             'SENHAUSUARIO' => $campos['SENHAUSUARIO'],
             'NIVELUSUARIO' => $nivel,
         ];
-       $result = $this->create($this->table, $fields);
+        $result = $this->create($this->table, $fields);
 if (isset($result['error'])) {
     return $result;
 }
 
-// 1) Captura o ID ANTES de rodar qualquer outra query
- $newId = (int) $this->conn->insert_id;
+// Lê o ID logo após o INSERT, antes de qualquer outra query
+ $newId = $this->dbHandler->getLastInsertId();
 if ($newId <= 0) {
     return ['error' => 'Usuário criado, mas não foi possível obter o ID gerado'];
 }
 
-// 2) Só agora relê o registro persistido
  $novo = $this->getUserById($newId);
 if (isset($novo['error'])) {
     return $novo;
