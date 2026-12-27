@@ -107,21 +107,26 @@ class User extends BaseModel {
             'SENHAUSUARIO' => $campos['SENHAUSUARIO'],
             'NIVELUSUARIO' => $nivel,
         ];
-        $result = $this->create($this->table, $fields);
-        if (isset($result['error'])) {
-            return $result;
-        }
+       $result = $this->create($this->table, $fields);
+if (isset($result['error'])) {
+    return $result;
+}
 
-        // Retorna o registro persistido, com o ID gerado pelo banco
-       // $novo = $this->getUserById($this->lastInsertId());
-        $novo = $this->conn->insert_id;
-        if (isset($novo['error'])) {
-            return $novo;
-        }
-        if (empty($novo)) {
-            return ['error' => 'Usuário criado, mas não foi possível reler o registro'];
-        }
-        return $novo[0];
+// 1) Captura o ID ANTES de rodar qualquer outra query
+ $newId = (int) $this->conn->insert_id;
+if ($newId <= 0) {
+    return ['error' => 'Usuário criado, mas não foi possível obter o ID gerado'];
+}
+
+// 2) Só agora relê o registro persistido
+ $novo = $this->getUserById($newId);
+if (isset($novo['error'])) {
+    return $novo;
+}
+if (empty($novo)) {
+    return ['error' => 'Usuário criado (ID ' . $newId . '), mas não foi possível reler o registro'];
+}
+return $novo[0];
     }
 
     public function updateUserById($data, $id) {
